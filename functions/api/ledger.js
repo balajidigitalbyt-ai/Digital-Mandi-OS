@@ -34,6 +34,30 @@ export async function onRequestGet({request,env}){
     WHERE je.shop_id=? AND je.status='posted'`).bind(user.shopId).first()
   ]);
   const unbalancedEntries=(unbalanced.results||[]).filter(entry=>Math.round(Math.abs(Number(entry.debit||0)-Number(entry.credit||0))*100)/100>0);
-  return json({ok:true,accounts:accounts.results||[],parties:parties.results||[],unbalanced:unbalancedEntries,totals:{debit:Number(totals?.debit||0),credit:Number(totals?.credit||0)}});
+  const result={ok:true,accounts:accounts.results||[],parties:parties.results||[],unbalanced:unbalancedEntries,totals:{debit:Number(totals?.debit||0),credit:Number(totals?.credit||0)}};
+  const url=new URL(request.url),partyId=url.searchParams.get("partyId"),from=url.searchParams.get("from"),to=url.searchParams.get("to");
+  if(partyId){
+   if(!from||!to||!/^\\d{4}-\\d{2}-\\d{2}$/.test(from)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(to)||from>to)return json({ok:false,error:"सही तारीख की अवधि चुनें।"},400);
+   const party=await env.DB.prepare("SELECT id,name,party_type,mobile,village,opening_balance,balance_side FROM parties WHERE id=? AND shop_id=?").bind(partyId,user.shopId).first();
+   if(!party)return json({ok:false,error:"पार्टी नहीं मिली।"},404);
+   const [prior,entries,shop]=await Promise.all([
+    env.DB.prepare(`SELECT COALESCE(SUM(jl.debit),0) debit,COALESCE(SUM(jl.credit),0) credit
+     FROM journal_lines jl JOIN journal_entries je ON je.id=jl.journal_entry_id
+     WHERE je.shop_id=? AND je.status='posted' AND jl.party_id=? AND je.entry_date<?`).bind(user.shopId,partyId,from).first(),
+    env.DB.prepare(`SELECT je.entry_date,je.entry_no,je.description,je.reference_type,je.reference_id,
+      a.account_code,a.account_name,jl.debit,jl.credit
+     FROM journal_lines jl JOIN journal_entries je ON je.id=jl.journal_entry_id
+     LEFT JOIN ledger_accounts a ON a.id=jl.account_id AND a.shop_id=je.shop_id
+     WHERE je.shop_id=? AND je.status='posted' AND jl.party_id=? AND je.entry_date>=? AND je.entry_date<=?
+     ORDER BY je.entry_date,je.created_at,je.entry_no,a.account_code`).bind(user.shopId,partyId,from,to).all(),
+    env.DB.prepare("SELECT name,owner_name,phone,address FROM shops WHERE id=?").bind(user.shopId).first()
+   ]);
+   const openingBase=Number(party.opening_balance||0)*(String(party.balance_side||"debit").toLowerCase()==="credit"?-1:1);
+   const opening=openingBase+Number(prior?.debit||0)-Number(prior?.credit||0);
+   const periodDebit=(entries.results||[]).reduce((n,x)=>n+Number(x.debit||0),0),periodCredit=(entries.results||[]).reduce((n,x)=>n+Number(x.credit||0),0);
+   const closing=opening+periodDebit-periodCredit;
+   result.statement={party,shop,from,to,opening,periodDebit,periodCredit,closing,entries:entries.results||[]};
+  }
+  return json(result);
  }catch(e){console.error("Ledger GET failed:",e);return json({ok:false,error:"Ledger डेटा लोड नहीं हुआ।",detail:String(e?.message||e).slice(0,400)},503);}
 }
