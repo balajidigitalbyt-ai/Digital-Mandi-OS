@@ -18,10 +18,11 @@ export async function onRequestGet({request,env}){
     GROUP BY a.id,a.account_code,a.account_name,a.account_type,a.opening_balance,a.balance_side
     ORDER BY a.account_code`).bind(user.shopId).all(),
    env.DB.prepare(`SELECT p.id AS party_id,p.name AS party_name,p.party_type,
-    COALESCE(SUM(jl.debit),0) AS debit,COALESCE(SUM(jl.credit),0) AS credit,
-    COALESCE(SUM(jl.debit)-SUM(jl.credit),0) AS balance
-    FROM parties p JOIN journal_lines jl ON jl.party_id=p.id
-    JOIN journal_entries je ON je.id=jl.journal_entry_id AND je.shop_id=p.shop_id AND je.status='posted'
+    COALESCE(SUM(CASE WHEN je.id IS NOT NULL THEN jl.debit ELSE 0 END),0) AS debit,
+    COALESCE(SUM(CASE WHEN je.id IS NOT NULL THEN jl.credit ELSE 0 END),0) AS credit,
+    COALESCE(SUM(CASE WHEN je.id IS NOT NULL THEN jl.debit-jl.credit ELSE 0 END),0) AS balance
+    FROM parties p LEFT JOIN journal_lines jl ON jl.party_id=p.id
+    LEFT JOIN journal_entries je ON je.id=jl.journal_entry_id AND je.shop_id=p.shop_id AND je.status='posted'
     WHERE p.shop_id=? GROUP BY p.id,p.name,p.party_type ORDER BY p.name`).bind(user.shopId).all(),
    env.DB.prepare(`SELECT je.id,je.entry_no,je.entry_date,je.description,
     COALESCE(SUM(jl.debit),0) AS debit,COALESCE(SUM(jl.credit),0) AS credit,COUNT(jl.id) AS line_count
