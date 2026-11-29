@@ -51,7 +51,7 @@ export async function onRequestPost({request,env}){
   if(!party||!deal)return json({ok:false,error:"पार्टी या डील नहीं मिली।"},404);
   if((type==="farmer_payment"&&deal.farmer_id!==partyId)||(type!=="farmer_payment"&&deal.miller_id!==partyId))return json({ok:false,error:"इस डील और पार्टी का मिलान नहीं हुआ।"},400);
   const id=crypto.randomUUID();
-  const payload={dealId,dealNo:deal.deal_no,partyId,partyName:party.name,partyType:party.party_type,reminderType:type,outstanding,followupDate,status,note,createdBy:user.name};
+  const payload={dealId,dealNo:deal.deal_no,partyId,partyName:party.name,partyType:party.party_type,reminderType:type,outstanding:amount,followupDate,status,note,createdBy:user.name};
   await env.DB.prepare(`INSERT INTO audit_logs (id,shop_id,user_id,action,entity_type,entity_id,old_values,new_values)
    VALUES (?,?,?,'follow_up','payment_reminder',?,NULL,?)`).bind(id,user.shopId,user.id,dealId,JSON.stringify(payload)).run();
   return json({ok:true,reminder:{id,...payload}},201);
