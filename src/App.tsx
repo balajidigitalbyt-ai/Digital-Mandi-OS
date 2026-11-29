@@ -294,13 +294,26 @@ function PaymentsModule(){
 
 
 function LedgerModule(){
+ const today=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
  const [data,setData]=useState<any>({accounts:[],parties:[],unbalanced:[],totals:{debit:0,credit:0}});
  const [loading,setLoading]=useState(true);const [error,setError]=useState('');
+ const [partyId,setPartyId]=useState('');const [from,setFrom]=useState(today().slice(0,8)+'01');const [to,setTo]=useState(today());
+ const [statement,setStatement]=useState<any>(null);const [statementLoading,setStatementLoading]=useState(false);const [statementError,setStatementError]=useState('');
  const load=async()=>{setLoading(true);setError('');try{const r=await fetch('/api/ledger');const d=await r.json();if(!r.ok)throw new Error(d.error||'Ledger डेटा लोड नहीं हुआ');setData(d);}catch(e){setError(e instanceof Error?e.message:'Ledger डेटा लोड नहीं हुआ');}finally{setLoading(false);}};
  useEffect(()=>{load();},[]);
  const fmt=(n:number)=>money(Number(n)||0);
  const difference=Math.abs((Number(data.totals?.debit)||0)-(Number(data.totals?.credit)||0));
  const unbalancedEntries=(data.unbalanced||[]).filter((j:any)=>Math.round(Math.abs((Number(j.debit)||0)-(Number(j.credit)||0))*100)/100>0);
+ const fetchStatement=async()=>{if(!partyId||!from||!to||from>to){setStatementError('पार्टी और सही तारीख की अवधि चुनें।');return;}setStatementLoading(true);setStatementError('');setStatement(null);try{const r=await fetch('/api/ledger?partyId='+encodeURIComponent(partyId)+'&from='+encodeURIComponent(from)+'&to='+encodeURIComponent(to));const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||'Ledger Statement लोड नहीं हुई');setStatement(d.statement);}catch(e){setStatementError(e instanceof Error?e.message:'Ledger Statement लोड नहीं हुई');}finally{setStatementLoading(false);}};
+ const printStatement=()=>{
+  if(!statement)return;
+  const esc=(v:any)=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] as string));
+  let balance=Number(statement.opening||0);
+  const rows=(statement.entries||[]).map((x:any)=>{const dr=Number(x.debit||0),cr=Number(x.credit||0);balance+=dr-cr;return '<tr><td>'+esc(x.entry_date)+'</td><td>'+esc(x.entry_no)+'</td><td>'+esc(x.description||x.account_name||'लेन-देन')+'</td><td class="num">'+fmt(dr)+'</td><td class="num">'+fmt(cr)+'</td><td class="num">'+fmt(balance)+'</td></tr>';}).join('');
+  const closing=Number(statement.closing||0),side=closing>=0?'Dr':'Cr';
+  const html='<!doctype html><html lang="hi"><head><meta charset="utf-8"><title>Party Ledger Statement</title><style>body{font-family:Arial,sans-serif;color:#17251e;margin:28px}h1{margin:0 0 5px;font-size:24px}p{margin:4px 0;color:#526158}.head{display:flex;justify-content:space-between;border-bottom:2px solid #294b39;padding-bottom:14px}.meta{margin:18px 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}.summary{display:flex;gap:18px;margin:14px 0;padding:12px;background:#f1f5f1}.summary div{flex:1}table{width:100%;border-collapse:collapse;margin-top:16px;font-size:12px}th,td{border:1px solid #ccd5ce;padding:8px;text-align:left}th{background:#edf2ed}.num{text-align:right;white-space:nowrap}.closing{margin-top:18px;text-align:right;font-size:18px;font-weight:bold}.sign{display:flex;justify-content:space-between;margin-top:70px}@media print{body{margin:12mm}}</style></head><body><div class="head"><div><h1>'+esc(statement.shop?.name||'व्यापार Ledger')+'</h1><p>'+esc(statement.shop?.address||'')+' · '+esc(statement.shop?.phone||'')+'</p><p>खाता-बही विवरण / PARTY LEDGER STATEMENT</p></div><div><b>अवधि</b><p>'+esc(statement.from)+' से '+esc(statement.to)+'</p><p>प्रिंट: '+new Date().toLocaleDateString('en-IN')+'</p></div></div><div class="meta"><div><b>पार्टी:</b> '+esc(statement.party?.name)+'</div><div><b>प्रकार:</b> '+esc(statement.party?.party_type)+'</div><div><b>गाँव:</b> '+esc(statement.party?.village||'—')+'</div><div><b>मोबाइल:</b> '+esc(statement.party?.mobile||'—')+'</div></div><div class="summary"><div><small>Opening Balance</small><br><b>'+fmt(statement.opening)+'</b></div><div><small>कुल Debit</small><br><b>'+fmt(statement.periodDebit)+'</b></div><div><small>कुल Credit</small><br><b>'+fmt(statement.periodCredit)+'</b></div></div><table><thead><tr><th>तारीख</th><th>Entry No.</th><th>विवरण / खाता</th><th class="num">Debit</th><th class="num">Credit</th><th class="num">चलता बैलेंस (Dr − Cr)</th></tr></thead><tbody><tr><td>'+esc(statement.from)+'</td><td>—</td><td><b>Opening Balance</b></td><td class="num">—</td><td class="num">—</td><td class="num">'+fmt(statement.opening)+'</td></tr>'+rows+'<tr><th colspan="3">अवधि का कुल</th><th class="num">'+fmt(statement.periodDebit)+'</th><th class="num">'+fmt(statement.periodCredit)+'</th><th></th></tr></tbody></table><div class="closing">Closing Balance: '+fmt(Math.abs(closing))+' '+side+'</div><div class="sign"><span>पार्टी हस्ताक्षर</span><span>अधिकृत हस्ताक्षर</span></div><script>window.onload=()=>window.print()</script></body></html>';
+  const w=window.open('','_blank');if(!w){setStatementError('Print window block हो गई। Browser में pop-up allow करें।');return;}w.document.open();w.document.write(html);w.document.close();
+ };
  return <section className="purchase-workspace">
   <div className="metrics">
    <Metric title="कुल डेबिट" value={fmt(data.totals?.debit)} change="Posted Journals" note="सभी खातों का कुल Debit" icon={<ArrowDownLeft/>} tone="blue"/>
@@ -315,13 +328,22 @@ function LedgerModule(){
   <div className="panel purchase-panel"><div className="party-head"><div><h2>पार्टी के अनुसार Ledger</h2><p>Journal में party_id से जुड़े डेबिट और क्रेडिट</p></div></div>
    <div className="table-wrap"><table><thead><tr><th>पार्टी</th><th>प्रकार</th><th>Debit</th><th>Credit</th><th>नेट बैलेंस (Dr − Cr)</th></tr></thead><tbody>{(data.parties||[]).map((p:any)=><tr key={p.party_id}><td className="party-cell">{p.party_name}</td><td>{p.party_type}</td><td>{fmt(p.debit)}</td><td>{fmt(p.credit)}</td><td className="weight-cell">{fmt(p.balance)}</td></tr>)}</tbody></table>{!loading&&!data.parties?.length?<div className="empty">अभी किसी पार्टी के नाम से Journal posting नहीं है।</div>:null}</div>
   </div>
+  <div className="panel purchase-panel"><div className="party-head"><div><h2>किसान / मिलर Ledger Statement</h2><p>तारीख के हिसाब से Opening, लेन-देन और Closing Balance · प्रिंट / PDF</p></div><Printer size={22}/></div>
+   <div className="purchase-form">
+    <label>किसान / मिलर चुनें<select value={partyId} onChange={e=>{setPartyId(e.target.value);setStatement(null);}}><option value="">पार्टी चुनें</option>{(data.parties||[]).map((p:any)=><option key={p.party_id} value={p.party_id}>{p.party_name} · {p.party_type}</option>)}</select></label>
+    <label>से तारीख<input type="date" value={from} max={to} onChange={e=>setFrom(e.target.value)}/></label>
+    <label>तक तारीख<input type="date" value={to} min={from} onChange={e=>setTo(e.target.value)}/></label>
+    <div className="purchase-wide party-form-actions"><button className="btn-primary" type="button" disabled={statementLoading||!partyId||!from||!to||from>to} onClick={fetchStatement}>{statementLoading?'लोड हो रहा है…':'Statement देखें'}</button><button className="btn-secondary" type="button" disabled={!statement} onClick={printStatement}><Printer size={15}/> Print / Save PDF</button></div>
+   </div>
+   {statementError&&<div className="auth-error">{statementError}</div>}
+   {statement&&<><div className="stock-summary-grid" style={{marginTop:16}}><div className="panel stock-summary-card"><small>Opening Balance</small><strong>{fmt(statement.opening)}</strong></div><div className="panel stock-summary-card"><small>अवधि Debit</small><strong>{fmt(statement.periodDebit)}</strong></div><div className="panel stock-summary-card"><small>अवधि Credit</small><strong>{fmt(statement.periodCredit)}</strong></div><div className="panel stock-summary-card"><small>Closing Balance (Dr − Cr)</small><strong>{fmt(statement.closing)}</strong></div></div><div className="table-wrap"><table><thead><tr><th>तारीख</th><th>Entry No.</th><th>विवरण / खाता</th><th>Debit</th><th>Credit</th></tr></thead><tbody>{(statement.entries||[]).map((x:any,i:number)=><tr key={x.entry_no+'-'+i}><td>{x.entry_date}</td><td className="id-cell">{x.entry_no}</td><td className="party-cell">{x.description||x.account_name||'लेन-देन'}{x.account_name?' · '+x.account_name:''}</td><td>{fmt(x.debit)}</td><td>{fmt(x.credit)}</td></tr>)}</tbody></table>{!statement.entries?.length?<div className="empty">इस अवधि में कोई Journal लेन-देन नहीं है। Opening balance फिर भी ऊपर दिखेगा।</div>:null}</div></>}
+  </div>
   <div className="panel purchase-panel"><div className="party-head"><div><h2>Journal जाँच</h2><p>जिन entries में Debit और Credit बराबर नहीं हैं</p></div></div>
    <div className="table-wrap"><table><thead><tr><th>Entry No.</th><th>तारीख</th><th>विवरण</th><th>Debit</th><th>Credit</th><th>अंतर</th></tr></thead><tbody>{unbalancedEntries.map((j:any)=><tr key={j.id}><td className="id-cell">{j.entry_no}</td><td>{j.entry_date}</td><td>{j.description}</td><td>{fmt(j.debit)}</td><td>{fmt(j.credit)}</td><td className="weight-cell">{fmt(Number(j.debit)-Number(j.credit))}</td></tr>)}</tbody></table>{!loading&&!unbalancedEntries.length?<div className="empty">सभी जाँची गई posted Journal entries संतुलित हैं।</div>:null}</div>
   </div>
-  <p className="auth-hint">नोट: यह Ledger रिपोर्ट journal posting पर आधारित है। Opening balance, purchase/sales posting और पूर्ण balance sheet अभी इस रिपोर्ट में शामिल नहीं हैं।</p>
+  <p className="auth-hint">नोट: Statement केवल posted Journal में party_id से जुड़े लेन-देन दिखाती है। जिस रिकॉर्ड की Ledger posting नहीं हुई है, वह यहाँ नहीं आएगा।</p>
  </section>;
 }
-
 
 function BackupRestoreModule(){
  const [busy,setBusy]=useState(false);const [message,setMessage]=useState('');const [error,setError]=useState('');
