@@ -38,7 +38,7 @@ export async function onRequestGet({request,env}){
   const result={ok:true,accounts:accounts.results||[],parties:parties.results||[],unbalanced:unbalancedEntries,totals:{debit:Number(totals?.debit||0),credit:Number(totals?.credit||0)}};
   const url=new URL(request.url),partyId=url.searchParams.get("partyId"),from=url.searchParams.get("from"),to=url.searchParams.get("to");
   if(partyId){
-   if(!from||!to||!/^\\d{4}-\\d{2}-\\d{2}$/.test(from)||!/^\\d{4}-\\d{2}-\\d{2}$/.test(to)||from>to)return json({ok:false,error:"सही तारीख की अवधि चुनें।"},400);
+   if(!from||!to||!/^\d{4}-\d{2}-\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}$/.test(to)||from>to)return json({ok:false,error:"सही तारीख की अवधि चुनें।"},400);
    const party=await env.DB.prepare("SELECT id,name,party_type,mobile,village,opening_balance,balance_side FROM parties WHERE id=? AND shop_id=?").bind(partyId,user.shopId).first();
    if(!party)return json({ok:false,error:"पार्टी नहीं मिली।"},404);
    const [prior,entries,shop]=await Promise.all([
