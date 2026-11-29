@@ -27,7 +27,7 @@ export async function onRequestGet({request,env}){
    result[account.account_code]={accountId:account.id,name:account.account_name,opening,received,paid,closing:round2(opening+received-paid),entries:period.results||[]};
   }
   const [shop,close]=await Promise.all([
-   env.DB.prepare("SELECT name,owner_name,address,phone FROM shops WHERE id=?").bind(date,user.shopId).first(),
+   env.DB.prepare("SELECT name,owner_name,address,phone FROM shops WHERE id=?").bind(user.shopId).first(),
    env.DB.prepare(`SELECT id,created_at,new_values FROM audit_logs WHERE shop_id=? AND entity_type='cash_book' AND action='day_close' AND entity_id=? ORDER BY created_at DESC LIMIT 1`).bind(user.shopId,date).first()
   ]);
   let lastClose=null;try{if(close?.new_values)lastClose=JSON.parse(close.new_values);}catch{}
@@ -44,11 +44,11 @@ export async function onRequestPost({request,env}){
   const [cash,bank]=await Promise.all([
    env.DB.prepare(`SELECT COALESCE(a.opening_balance,0)*(CASE WHEN lower(COALESCE(a.balance_side,'debit'))='credit' THEN -1 ELSE 1 END)+COALESCE(SUM(CASE WHEN je.status='posted' THEN jl.debit-jl.credit ELSE 0 END),0) balance
     FROM ledger_accounts a LEFT JOIN journal_lines jl ON jl.account_id=a.id
-    LEFT JOIN journal_entries je ON je.id=jl.journal_entry_id AND je.shop_id=a.shop_id
-    WHERE a.shop_id=? AND a.account_code='1001' GROUP BY a.id`).bind(user.shopId).first(),
-   env.DB.prepare(`SELECT COALESCE(a.opening_balance,0)+COALESCE(SUM(CASE WHEN je.status='posted' THEN jl.debit-jl.credit ELSE 0 END),0) balance
+    LEFT JOIN journal_entries je ON je.id=jl.journal_entry_id AND je.shop_id=a.shop_id AND je.entry_date<=?
+    WHERE a.shop_id=? AND a.account_code='1001' GROUP BY a.id`).bind(date,user.shopId).first(),
+   env.DB.prepare(`SELECT COALESCE(a.opening_balance,0)*(CASE WHEN lower(COALESCE(a.balance_side,'debit'))='credit' THEN -1 ELSE 1 END)+COALESCE(SUM(CASE WHEN je.status='posted' THEN jl.debit-jl.credit ELSE 0 END),0) balance
     FROM ledger_accounts a LEFT JOIN journal_lines jl ON jl.account_id=a.id
-    LEFT JOIN journal_entries je ON je.id=jl.journal_entry_id AND je.shop_id=a.shop_id
+    LEFT JOIN journal_entries je ON je.id=jl.journal_entry_id AND je.shop_id=a.shop_id AND je.entry_date<=?
     WHERE a.shop_id=? AND a.account_code='1002' GROUP BY a.id`).bind(date,user.shopId).first()
   ]);
   const expectedCash=Number(cash?.balance||0),expectedBank=Number(bank?.balance||0);
