@@ -27,7 +27,7 @@ export async function onRequestGet({request,env}){
    result[account.account_code]={accountId:account.id,name:account.account_name,opening,received,paid,closing:round2(opening+received-paid),entries:period.results||[]};
   }
   const [shop,close]=await Promise.all([
-   env.DB.prepare("SELECT name,owner_name,address,phone FROM shops WHERE id=?").bind(user.shopId).first(),
+   env.DB.prepare("SELECT name,owner_name,address,phone FROM shops WHERE id=?").bind(date,user.shopId).first(),
    env.DB.prepare(`SELECT id,created_at,new_values FROM audit_logs WHERE shop_id=? AND entity_type='cash_book' AND action='day_close' AND entity_id=? ORDER BY created_at DESC LIMIT 1`).bind(user.shopId,date).first()
   ]);
   let lastClose=null;try{if(close?.new_values)lastClose=JSON.parse(close.new_values);}catch{}
@@ -42,14 +42,14 @@ export async function onRequestPost({request,env}){
  if(!validDate(date)||!Number.isFinite(cashCount)||cashCount<0||!Number.isFinite(bankCount)||bankCount<0)return json({ok:false,error:"तारीख और Cash/Bank की वास्तविक रकम सही भरें।"},400);
  try{
   const [cash,bank]=await Promise.all([
-   env.DB.prepare(`SELECT COALESCE(a.opening_balance,0)+COALESCE(SUM(CASE WHEN je.status='posted' THEN jl.debit-jl.credit ELSE 0 END),0) balance
+   env.DB.prepare(`SELECT COALESCE(a.opening_balance,0)*(CASE WHEN lower(COALESCE(a.balance_side,'debit'))='credit' THEN -1 ELSE 1 END)+COALESCE(SUM(CASE WHEN je.status='posted' THEN jl.debit-jl.credit ELSE 0 END),0) balance
     FROM ledger_accounts a LEFT JOIN journal_lines jl ON jl.account_id=a.id
     LEFT JOIN journal_entries je ON je.id=jl.journal_entry_id AND je.shop_id=a.shop_id
     WHERE a.shop_id=? AND a.account_code='1001' GROUP BY a.id`).bind(user.shopId).first(),
    env.DB.prepare(`SELECT COALESCE(a.opening_balance,0)+COALESCE(SUM(CASE WHEN je.status='posted' THEN jl.debit-jl.credit ELSE 0 END),0) balance
     FROM ledger_accounts a LEFT JOIN journal_lines jl ON jl.account_id=a.id
     LEFT JOIN journal_entries je ON je.id=jl.journal_entry_id AND je.shop_id=a.shop_id
-    WHERE a.shop_id=? AND a.account_code='1002' GROUP BY a.id`).bind(user.shopId).first()
+    WHERE a.shop_id=? AND a.account_code='1002' GROUP BY a.id`).bind(date,user.shopId).first()
   ]);
   const expectedCash=Number(cash?.balance||0),expectedBank=Number(bank?.balance||0);
   const payload={date,expectedCash:round2(expectedCash),countedCash:round2(cashCount),cashDifference:round2(cashCount-expectedCash),expectedBank:round2(expectedBank),countedBank:round2(bankCount),bankDifference:round2(bankCount-expectedBank),closedBy:user.name};
