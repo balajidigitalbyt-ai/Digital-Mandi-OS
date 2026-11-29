@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Activity, ArrowDownLeft, ArrowUpRight, BarChart3, Bell, BookOpen, Boxes, CalendarDays, Check, ChevronDown, ChevronRight, CircleHelp, ClipboardList, Command, CreditCard, Download, FilePlus2, FileText, Filter, Home, IndianRupee, Leaf, Menu, MoreHorizontal, PackageCheck, Plus, Printer, Scale, Search, Settings2, ShieldCheck, Sprout, Truck, Users, Wheat, X } from 'lucide-react';
 
-type Section = 'Overview'|'Farmers'|'Millers'|'Purchase'|'Stock'|'Sales & Dispatch'|'Weight Reconciliation'|'Payments'|'Expenses'|'Ledger'|'Commission'|'Slip Center'|'Reports'|'Backup & Restore';
+type Section = 'Overview'|'Farmers'|'Millers'|'Purchase'|'Stock'|'Sales & Dispatch'|'Weight Reconciliation'|'Payments'|'Payment Reminders'|'Cash Book'|'Expenses'|'Ledger'|'Commission'|'Slip Center'|'Reports'|'Backup & Restore';
 const nav:{label:Section;icon:any;group:string}[]=[
  {label:'Overview',icon:Home,group:'WORKSPACE'},
  {label:'Farmers',icon:Users,group:'PARTIES'},{label:'Millers',icon:Users,group:'PARTIES'},
  {label:'Purchase',icon:ArrowDownLeft,group:'OPERATIONS'},{label:'Stock',icon:Boxes,group:'OPERATIONS'},{label:'Sales & Dispatch',icon:Truck,group:'OPERATIONS'},{label:'Weight Reconciliation',icon:Scale,group:'OPERATIONS'},
- {label:'Payments',icon:CreditCard,group:'ACCOUNTS'},{label:'Expenses',icon:ClipboardList,group:'ACCOUNTS'},{label:'Ledger',icon:BookOpen,group:'ACCOUNTS'},{label:'Commission',icon:IndianRupee,group:'ACCOUNTS'},
+ {label:'Payments',icon:CreditCard,group:'ACCOUNTS'},{label:'Payment Reminders',icon:Bell,group:'ACCOUNTS'},{label:'Cash Book',icon:IndianRupee,group:'ACCOUNTS'},{label:'Expenses',icon:ClipboardList,group:'ACCOUNTS'},{label:'Ledger',icon:BookOpen,group:'ACCOUNTS'},{label:'Commission',icon:IndianRupee,group:'ACCOUNTS'},
  {label:'Slip Center',icon:FileText,group:'DOCUMENTS'},{label:'Reports',icon:BarChart3,group:'INSIGHTS'},{label:'Backup & Restore',icon:ShieldCheck,group:'SETTINGS'}
 ];
 const money=(n:number)=>new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0}).format(n);
@@ -45,7 +45,7 @@ function Dashboard({authUser}:{authUser:AuthUser}){
      <div className="lower-grid"><section className="panel activity-panel"><div className="panel-head"><div><h3>हाल की गतिविधियाँ</h3><p>आज के लेन-देन और एंट्री</p></div><button className="dots-btn" onClick={()=>setSection('Slip Center')}><MoreHorizontal/></button></div><div className="activity-list">{(dashboardData?.recent||[]).length?(dashboardData.recent||[]).map((item:any,index:number)=><ActivityRow key={item.kind+'-'+item.deal_no+'-'+index} icon={item.kind==='purchase'?<ArrowDownLeft/>:<Truck/>} title={item.kind==='purchase'?'किसान खरीद':'मिलर बिक्री'} sub={(item.party_name||'—')+' · '+(item.deal_no||'')} amount={money(item.amount||0)} time={item.entry_date||'—'} tone={item.kind==='purchase'?'green':'blue'}/>):<div className="empty">अभी कोई खरीद या बिक्री एंट्री नहीं है।</div>}</div><button className="full-link" onClick={()=>setSection('Slip Center')}>सभी गतिविधियाँ देखें <ChevronRight size={15}/></button></section>
       <section className="panel crop-panel"><div className="panel-head"><div><h3>फसल के अनुसार स्टॉक</h3><p>कुल उपलब्ध वजन · क्विंटल</p></div><button className="dots-btn" onClick={()=>setSection('Stock')}><MoreHorizontal/></button></div><div className="stock-total"><b>{q(dash.stockKg)} <small>Q</small></b><span><i/> कुल स्टॉक</span></div><div className="crop-bars"><CropBar name="अपना स्टॉक" amount={q(dash.ownStockKg)+" Q"} percent={dash.stockKg?Math.round((dash.ownStockKg/dash.stockKg)*100):0} color="mint"/><CropBar name="कमीशन स्टॉक" amount={q(dash.commissionStockKg)+" Q"} percent={dash.stockKg?Math.round((dash.commissionStockKg/dash.stockKg)*100):0} color="bluebar"/></div><div className="stock-foot"><span><span className="tiny-dot mint-bg"/> अपना स्टॉक <b>{q(dash.ownStockKg)} Q</b></span><span><span className="tiny-dot gold-bg"/> कमीशन स्टॉक <b>{q(dash.commissionStockKg)} Q</b></span></div></section></div>
      <div className="bottom-grid"><section className="panel"><div className="panel-head"><div><h3>क्विक एक्सेस</h3><p>रोज़ के काम तुरंत शुरू करें</p></div></div><div className="quick-grid"><Quick icon={<Users/>} label="किसान जोड़ें" onClick={()=>setSection('Farmers')}/><Quick icon={<PackageCheck/>} label="खरीद एंट्री" onClick={()=>setSection('Purchase')}/><Quick icon={<FileText/>} label="किसान पर्ची" onClick={()=>{setSlipType('farmer');setSection('Slip Center')}}/><Quick icon={<FilePlus2/>} label="मिलर पर्ची" onClick={()=>{setSlipType('miller');setSection('Slip Center')}}/></div></section><section className="panel commission-panel"><div className="panel-head"><div><h3>कमीशन ट्रैकर</h3><p>मिलर से मिलने वाला कमीशन</p></div><span className="status-chip">इस माह</span></div><div className="commission-number">{money(dash.todayCommission||0)} <span>आज</span></div><div className="commission-track"><i style={{width:dash.todayCommission?"100%":"0%"}}/></div><div className="commission-meta"><span>आज अर्जित कमीशन</span><b>{money(dash.todayCommission||0)}</b></div><button className="full-link" onClick={()=>setSection('Commission')}>कमीशन का हिसाब देखें <ChevronRight size={15}/></button></section></div>
-    </>:section==='Farmers'||section==='Millers'?<PartyModule type={section==='Farmers'?'farmer':'miller'}/>:section==='Purchase'?<PurchaseModule/>:section==='Stock'?<StockModule/>:section==='Sales & Dispatch'?<SalesDispatchModule/>:section==='Weight Reconciliation'?<WeightReconciliationModule/>:section==='Payments'?<PaymentsModule/>:section==='Expenses'?<ExpensesModule/>:section==='Ledger'?<LedgerModule/>:section==='Commission'?<CommissionModule/>:section==='Reports'?<ReportsCenterModule/>:section==='Slip Center'?<SlipCenterModule initialType={slipType}/>:section==='Backup & Restore'?<BackupRestoreModule/>:<section className="panel module-placeholder"><div className="placeholder-icon"><Command size={28}/></div><h2>{section} मॉड्यूल तैयार हो रहा है</h2><p>इस सेक्शन को अगले चरण में वास्तविक डेटा, फॉर्म और अकाउंटिंग लॉजिक से जोड़ा जाएगा। अभी Slip Center में किसान और मिलर पर्ची की एंट्री देख सकते हैं।</p><button className="btn-primary" onClick={()=>setSection('Slip Center')}>Slip Center खोलें <ChevronRight size={16}/></button></section>}
+    </>:section==='Farmers'||section==='Millers'?<PartyModule type={section==='Farmers'?'farmer':'miller'}/>:section==='Purchase'?<PurchaseModule/>:section==='Stock'?<StockModule/>:section==='Sales & Dispatch'?<SalesDispatchModule/>:section==='Weight Reconciliation'?<WeightReconciliationModule/>:section==='Payments'?<PaymentsModule/>:section==='Payment Reminders'?<PaymentReminderModule/>:section==='Cash Book'?<CashBookModule/>:section==='Expenses'?<ExpensesModule/>:section==='Ledger'?<LedgerModule/>:section==='Commission'?<CommissionModule/>:section==='Reports'?<ReportsCenterModule/>:section==='Slip Center'?<SlipCenterModule initialType={slipType}/>:section==='Backup & Restore'?<BackupRestoreModule/>:<section className="panel module-placeholder"><div className="placeholder-icon"><Command size={28}/></div><h2>{section} मॉड्यूल तैयार हो रहा है</h2><p>इस सेक्शन को अगले चरण में वास्तविक डेटा, फॉर्म और अकाउंटिंग लॉजिक से जोड़ा जाएगा। अभी Slip Center में किसान और मिलर पर्ची की एंट्री देख सकते हैं।</p><button className="btn-primary" onClick={()=>setSection('Slip Center')}>Slip Center खोलें <ChevronRight size={16}/></button></section>}
     <footer><span>© 2026 Digital Mandi OS</span><span><span className="live-dot"/> D1 connected · modules in rollout</span><span>Made for Indian Mandis <Leaf size={13}/></span></footer>
    </div>
   </main>
@@ -259,6 +259,79 @@ function CommissionModule(){
  </section>;
 }
 
+
+
+function PaymentReminderModule(){
+ const localToday=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
+ const [pending,setPending]=useState<any[]>([]);const [history,setHistory]=useState<any[]>([]);
+ const [selectedKey,setSelectedKey]=useState('');const [followupDate,setFollowupDate]=useState(localToday());const [status,setStatus]=useState('called');const [note,setNote]=useState('');
+ const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);const [error,setError]=useState('');const [success,setSuccess]=useState('');
+ const selected=pending.find(x=>x.deal_id+'|'+x.reminder_type===selectedKey);
+ const load=async()=>{setLoading(true);setError('');try{const r=await fetch('/api/reminders');const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||d.detail||'Reminder डेटा लोड नहीं हुआ');setPending(d.pending||[]);setHistory(d.history||[]);setSelectedKey(cur=>(d.pending||[]).some((x:any)=>x.deal_id+'|'+x.reminder_type===cur)?cur:((d.pending||[])[0]?d.pending[0].deal_id+'|'+d.pending[0].reminder_type:''));}catch(e){setError(e instanceof Error?e.message:'Reminder डेटा लोड नहीं हुआ');}finally{setLoading(false);}};
+ useEffect(()=>{load();},[]);
+ const typeLabel=(t:string)=>t==='farmer_payment'?'किसान भुगतान':t==='miller_sale_receipt'?'मिलर बिक्री वसूली':'मिलर कमीशन वसूली';
+ const save=async(e:React.FormEvent)=>{e.preventDefault();if(!selected)return;setSaving(true);setError('');setSuccess('');try{const r=await fetch('/api/reminders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({dealId:selected.deal_id,partyId:selected.party_id,reminderType:selected.reminder_type,outstanding:selected.outstanding,followupDate,status,note})});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||d.detail||'Follow-up सेव नहीं हुआ');setSuccess('Follow-up रिकॉर्ड सेव हो गया। यह केवल रिमाइंडर लॉग है, भुगतान एंट्री नहीं।');setNote('');await load();}catch(e){setError(e instanceof Error?e.message:'Follow-up सेव नहीं हुआ');}finally{setSaving(false);}};
+ return <section className="purchase-workspace">
+  <div className="metrics">
+   <Metric title="कुल बकाया रिकॉर्ड" value={String(pending.length)} change="किसान + मिलर" note="जिन पर Follow-up बाकी है" icon={<Bell/>} tone="orange"/>
+   <Metric title="कुल बकाया रकम" value={money(pending.reduce((n,x)=>n+Number(x.outstanding||0),0))} change="Live due" note="Payments डेटा से" icon={<IndianRupee/>} tone="green"/>
+   <Metric title="Follow-up रिकॉर्ड" value={String(history.length)} change="Audit Log" note="अब तक दर्ज संपर्क" icon={<ClipboardList/>} tone="blue"/>
+  </div>
+  <div className="panel purchase-panel"><div className="party-head"><div><h2>Payment Follow-up दर्ज करें</h2><p>किसान का भुगतान या मिलर से वसूली याद रखने के लिए अगली तारीख और संपर्क स्थिति दर्ज करें।</p></div><span className="status-chip">REMINDER TRACKER</span></div>
+   {error&&<div className="auth-error">{error}</div>}{success&&<div className="purchase-success"><Check size={16}/>{success}</div>}
+   <form className="purchase-form" onSubmit={save}>
+    <label className="purchase-wide">बकाया रिकॉर्ड चुनें *<select required value={selectedKey} onChange={e=>setSelectedKey(e.target.value)}><option value="">रिकॉर्ड चुनें</option>{pending.map(x=><option key={x.deal_id+'|'+x.reminder_type} value={x.deal_id+'|'+x.reminder_type}>{typeLabel(x.reminder_type)} · {x.party_name} · {x.deal_no} · बाकी {money(Number(x.outstanding)||0)}</option>)}</select></label>
+    {selected&&<div className="purchase-wide modal-note"><ShieldCheck size={16}/> {selected.party_name} · {selected.crop_name} · {selected.deal_no} · वर्तमान बकाया {money(Number(selected.outstanding)||0)}</div>}
+    <label>अगली Follow-up तारीख *<input type="date" required value={followupDate} onChange={e=>setFollowupDate(e.target.value)}/></label>
+    <label>संपर्क स्थिति *<select value={status} onChange={e=>setStatus(e.target.value)}><option value="called">फोन पर बात हुई</option><option value="promised">भुगतान का वादा मिला</option><option value="visit">मुलाकात / विजिट तय</option><option value="pending">संपर्क बाकी</option></select></label>
+    <label className="purchase-wide">बातचीत / Follow-up नोट<input value={note} onChange={e=>setNote(e.target.value)} placeholder="जैसे शुक्रवार तक भुगतान करने को कहा"/></label>
+    <div className="purchase-wide party-form-actions"><button type="button" className="btn-secondary" onClick={()=>{setNote('');setFollowupDate(localToday());}}>Clear</button><button className="btn-primary" disabled={saving||!selected}>{saving?'सेव हो रहा है…':'Follow-up सेव करें'}</button></div>
+   </form>
+   {!loading&&pending.length===0&&<div className="empty">अभी कोई बकाया रिकॉर्ड नहीं है। Payments मॉड्यूल से लाइव बकाया यहाँ दिखेगा।</div>}
+  </div>
+  <div className="panel purchase-panel"><div className="party-head"><div><h2>Follow-up इतिहास</h2><p>दर्ज कॉल, वादे और अगली तारीख · {history.length} रिकॉर्ड</p></div><button className="btn-secondary compact" onClick={load} disabled={loading}>Refresh</button></div>
+   <div className="table-wrap"><table><thead><tr><th>तारीख</th><th>पार्टी</th><th>डील</th><th>प्रकार</th><th>अगली तारीख</th><th>स्थिति</th><th>नोट</th></tr></thead><tbody>{history.map(x=><tr key={x.id}><td>{String(x.created_at||'').slice(0,10)||'—'}</td><td className="party-cell">{x.partyName||'—'}</td><td>{x.dealNo||'—'}</td><td>{typeLabel(x.reminderType)}</td><td>{x.followupDate||'—'}</td><td>{({called:'बात हुई',promised:'भुगतान का वादा',visit:'मुलाकात तय',pending:'संपर्क बाकी'} as any)[x.status]||x.status||'—'}</td><td>{x.note||'—'}</td></tr>)}</tbody></table>{loading?<div className="empty">Reminder लोड हो रहे हैं…</div>:history.length===0?<div className="empty">अभी कोई Follow-up रिकॉर्ड नहीं है।</div>:null}</div>
+  </div>
+  <p className="auth-hint">यह मॉड्यूल अपने आप WhatsApp/SMS नहीं भेजता और न ही Ledger में भुगतान दर्ज करता है। यह केवल Follow-up का रिकॉर्ड रखता है; असली भुगतान Payments मॉड्यूल में ही दर्ज करें।</p>
+ </section>;
+}
+
+function CashBookModule(){
+ const localToday=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');};
+ const [date,setDate]=useState(localToday());const [data,setData]=useState<any>(null);const [loading,setLoading]=useState(true);const [saving,setSaving]=useState(false);const [error,setError]=useState('');const [success,setSuccess]=useState('');
+ const [cashCount,setCashCount]=useState('');const [bankCount,setBankCount]=useState('');
+ const load=async()=>{setLoading(true);setError('');setSuccess('');try{const r=await fetch('/api/cash-book?date='+date);const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||d.detail||'Cash Book डेटा लोड नहीं हुआ');setData(d);setCashCount(String(Number(d.accounts?.['1001']?.closing||0).toFixed(2)));setBankCount(String(Number(d.accounts?.['1002']?.closing||0).toFixed(2)));}catch(e){setError(e instanceof Error?e.message:'Cash Book डेटा लोड नहीं हुआ');setData(null);}finally{setLoading(false);}};
+ useEffect(()=>{load();},[date]);
+ const fmt=(v:number)=>money(Number(v)||0);
+ const closeDay=async(e:React.FormEvent)=>{e.preventDefault();setSaving(true);setError('');setSuccess('');try{const r=await fetch('/api/cash-book',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date,cashCount:Number(cashCount),bankCount:Number(bankCount)})});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||d.detail||'Day Closing सेव नहीं हुई');setSuccess('Day Closing सेव हो गई। Cash अंतर: '+fmt(d.closing.cashDifference)+' · Bank अंतर: '+fmt(d.closing.bankDifference));await load();}catch(e){setError(e instanceof Error?e.message:'Day Closing सेव नहीं हुई');}finally{setSaving(false);}};
+ const cash=data?.accounts?.['1001'],bank=data?.accounts?.['1002'];const rows=[...(cash?.entries||[]).map((x:any)=>({...x,account:'Cash'})),...(bank?.entries||[]).map((x:any)=>({...x,account:'Bank / UPI'}))].sort((a:any,b:any)=>(a.entry_no||'').localeCompare(b.entry_no||''));
+ return <section className="purchase-workspace">
+  <div className="panel purchase-panel"><div className="party-head"><div><h2>Daily Cash Book</h2><p>Posted Journal के आधार पर Cash और Bank/UPI का रोज़ का हिसाब।</p></div><span className="status-chip">LIVE LEDGER</span></div>
+   <div className="purchase-form"><label>दिनांक<input type="date" value={date} onChange={e=>setDate(e.target.value)}/></label><div className="purchase-wide party-form-actions"><button className="btn-secondary" type="button" onClick={load} disabled={loading}>Refresh</button><span className="modal-note">चुनी हुई तारीख: {date}</span></div></div>
+   {error&&<div className="auth-error">{error}</div>}{success&&<div className="purchase-success"><Check size={16}/>{success}</div>}
+  </div>
+  {data&&<><div className="metrics">
+   <Metric title="Opening Balance" value={fmt(data.totals.opening)} change="दिन की शुरुआत" note="Cash + Bank" icon={<ArrowDownLeft/>} tone="blue"/>
+   <Metric title="आज प्राप्त" value={fmt(data.totals.received)} change="Debit to Cash/Bank" note="कुल आवक" icon={<ArrowDownLeft/>} tone="green"/>
+   <Metric title="आज भुगतान" value={fmt(data.totals.paid)} change="Credit to Cash/Bank" note="कुल जावक" icon={<ArrowUpRight/>} tone="orange"/>
+   <Metric title="Closing Balance" value={fmt(data.totals.closing)} change="Expected balance" note="Cash + Bank" icon={<IndianRupee/>} tone="purple"/>
+  </div>
+  <div className="panel purchase-panel"><div className="party-head"><div><h2>Cash और Bank का अलग हिसाब</h2><p>दिन की Opening + आवक − जावक = Closing</p></div></div>
+   <div className="stock-summary-grid"><div className="panel stock-summary-card"><small>Cash · Opening</small><strong>{fmt(cash?.opening||0)}</strong><small>आवक {fmt(cash?.received||0)} · जावक {fmt(cash?.paid||0)}</small><strong>Closing {fmt(cash?.closing||0)}</strong></div><div className="panel stock-summary-card"><small>Bank / UPI · Opening</small><strong>{fmt(bank?.opening||0)}</strong><small>आवक {fmt(bank?.received||0)} · जावक {fmt(bank?.paid||0)}</small><strong>Closing {fmt(bank?.closing||0)}</strong></div></div>
+   <div className="table-wrap"><table><thead><tr><th>Entry No.</th><th>विवरण</th><th>खाता</th><th>प्राप्त (₹)</th><th>भुगतान (₹)</th></tr></thead><tbody>{rows.map((x:any,i:number)=><tr key={x.entry_no+'-'+i}><td className="id-cell">{x.entry_no}</td><td>{x.description||x.reference_type||'लेन-देन'}</td><td>{x.account}</td><td>{fmt(x.debit)}</td><td>{fmt(x.credit)}</td></tr>)}</tbody></table>{rows.length===0?<div className="empty">इस तारीख को Cash/Bank में कोई posted लेन-देन नहीं है।</div>:null}</div>
+  </div>
+  <div className="panel purchase-panel"><div className="party-head"><div><h2>Day Closing · वास्तविक बैलेंस मिलान</h2><p>Cash गिनकर और Bank statement देखकर वास्तविक रकम भरें।</p></div><span className="status-chip">AUDIT LOG</span></div>
+   <form className="purchase-form" onSubmit={closeDay}>
+    <label>वास्तविक Cash (₹) *<input required type="number" min="0" step="0.01" value={cashCount} onChange={e=>setCashCount(e.target.value)}/></label>
+    <label>वास्तविक Bank / UPI (₹) *<input required type="number" min="0" step="0.01" value={bankCount} onChange={e=>setBankCount(e.target.value)}/></label>
+    <div className="purchase-wide modal-note"><ShieldCheck size={16}/> Expected Cash {fmt(cash?.closing||0)} · Expected Bank {fmt(bank?.closing||0)}. अंतर होने पर उसे Audit Log में सुरक्षित रखा जाएगा; Ledger में अपने आप adjustment नहीं होगा।</div>
+    <div className="purchase-wide party-form-actions"><button className="btn-primary" disabled={saving||!data}>{saving?'सेव हो रहा है…':'दिन का हिसाब बंद करें'}</button></div>
+   </form>
+   {data.lastClose&&<div className="purchase-success" style={{marginTop:12}}>पिछली Closing: {data.lastClose.closedBy||'—'} · Cash अंतर {fmt(data.lastClose.cashDifference)} · Bank अंतर {fmt(data.lastClose.bankDifference)}</div>}
+  </div></>}
+  <p className="auth-hint">Cash Book में सिर्फ posted Journal entries जुड़ती हैं। Day Closing एक audit snapshot है; यह पुराने लेन-देन को lock, edit या delete नहीं करती।</p>
+ </section>;
+}
 
 function PaymentsModule(){
  const [pending,setPending]=useState<any[]>([]);const [payments,setPayments]=useState<any[]>([]);
